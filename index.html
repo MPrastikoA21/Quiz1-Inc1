@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Jaringan Komputer Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            margin: 0;
+            padding: 0;
+            overflow-y: auto; 
+            background-color: #0f172a;
+            color: white;
+        }
+
+        #bg-canvas {
+            position: fixed; 
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .glass-panel { 
+            background: rgba(255, 255, 255, 0.08); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .option-card {
+            transition: all 0.2s ease-in-out;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .option-card:hover:not([disabled]) { 
+            transform: translateY(-2px); 
+            background: rgba(59, 130, 246, 0.2);
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen py-10 px-4">
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div id="quiz-container" class="max-w-2xl mx-auto glass-panel rounded-3xl p-6 md:p-10 fade-in relative z-10">
+        <div class="mb-8 border-b border-white/10 pb-6">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="p-2 bg-blue-500/20 rounded-lg text-blue-400">
+                    <i data-lucide="network" class="w-6 h-6"></i>
+                </div>
+                <h1 class="text-xl font-bold">Topik: Jaringan Komputer</h1>
+            </div>
+            
+            <div id="indicator-badge" class="mb-4 inline-block px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-[10px] text-blue-300 uppercase tracking-widest font-semibold">
+                Indikator: Memuat...
+            </div>
+
+            <div class="flex justify-between mb-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
+                <span id="progress-text">Pertanyaan 1/10</span>
+                <span id="score-display">Skor: 0</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2">
+                <div id="progress-bar" class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: 10%"></div>
+            </div>
+        </div>
+
+        <div id="question-area">
+            <h2 id="question-text" class="text-lg md:text-xl font-semibold leading-relaxed mb-8 text-slate-100">Memuat...</h2>
+            <div id="options-container" class="space-y-3"></div>
+        </div>
+
+        <div id="feedback" class="mt-6 hidden p-5 rounded-2xl border fade-in"></div>
+
+        <div class="mt-8 flex justify-end">
+            <button id="next-btn" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold transition-all flex items-center gap-2 shadow-lg shadow-blue-900/20">
+                Lanjut
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden max-w-md mx-auto glass-panel rounded-3xl p-10 text-center fade-in relative z-10">
+        <i data-lucide="zap" class="w-16 h-16 text-yellow-400 mx-auto mb-6"></i>
+        <h2 class="text-3xl font-bold mb-2">Analisis Selesai</h2>
+        <p class="text-slate-400 mb-8">Pemahaman Anda terhadap materi Jaringan Komputer:</p>
+        <div class="text-6xl font-black text-blue-400 mb-10" id="final-score">0</div>
+        <button onclick="location.reload()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-bold transition-all">
+            Ulangi Kuis
+        </button>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                q: "Sebuah sekolah ingin membangun jaringan yang menghubungkan komputer di ruang guru, lab komputer, dan perpustakaan dalam satu gedung. Jenis jaringan apa yang paling sesuai?",
+                options: ["LAN (Local Area Network)", "MAN (Metropolitan Area Network)", "WAN (Wide Area Network)", "PAN (Personal Area Network)"],
+                correct: 0,
+                rationale: "LAN digunakan untuk cakupan area kecil seperti gedung atau sekolah.",
+                indicator: "Menganalisis karakteristik dan kebutuhan implementasi LAN, MAN, WAN [cite: 2]",
+                rubric: "Benar: Memahami perbedaan cakupan geografis jaringan lokal. Salah: Belum mampu membedakan skala jangkauan LAN dan MAN."
+            },
+            {
+                q: "Manakah perangkat jaringan yang berfungsi untuk menghubungkan beberapa komputer pada jaringan lokal dan mampu mengelola lalu lintas data dengan lebih efisien daripada Hub?",
+                options: ["Repeater", "Switch", "Bridge", "Network Card"],
+                correct: 1,
+                rationale: "Switch mengevaluasi spesifikasi perangkat untuk menentukan pengiriman data yang paling efektif. [cite: 3]",
+                indicator: "Mengevaluasi fungsi dan spesifikasi perangkat keras (Router, Switch, Hub) [cite: 3]",
+                rubric: "Benar: Mampu menentukan perangkat yang paling efektif sesuai fungsinya. Salah: Belum memahami perbedaan efisiensi transmisi data antar perangkat."
+            },
+            {
+                q: "Seorang teknisi ingin merancang jaringan dengan biaya kabel paling efisien tetapi berisiko seluruh jaringan mati jika kabel utama putus. Topologi apa yang dimaksud?",
+                options: ["Topologi Star", "Topologi Ring", "Topologi Bus", "Topologi Mesh"],
+                correct: 2,
+                rationale: "Topologi Bus menggunakan satu kabel pusat; jika putus, konektivitas seluruh jaringan terhenti. [cite: 4]",
+                indicator: "Membandingkan kelebihan dan kekurangan topologi jaringan (Bus, Ring, Star) [cite: 4]",
+                rubric: "Benar: Mampu menganalisis kekurangan struktur topologi bus. Salah: Belum memahami risiko kegagalan tunggal pada topologi jaringan."
+            },
+            {
+                q: "Apa fungsi utama dari IP Address dalam sebuah jaringan internet?",
+                options: ["Mempercepat sinyal Wi-Fi", "Sebagai identitas unik perangkat agar dapat terhubung", "Menyimpan data spreadsheet", "Menghapus virus secara otomatis"],
+                correct: 1,
+                rationale: "IP Address berfungsi sebagai identitas unik perangkat dalam menghubungkan jaringan ke internet. [cite: 6]",
+                indicator: "Menginterpretasikan konsep IP Address sebagai identitas unik perangkat [cite: 6]",
+                rubric: "Benar: Memahami peran IP Address sebagai pengenal di internet. Salah: Salah mengasumsikan fungsi identitas digital sebagai fungsi hardware."
+            },
+            {
+                q: "Faktor apa yang paling mempengaruhi kestabilan sinyal saat Anda menggunakan metode koneksi Tethering dari ponsel ke laptop?",
+                options: ["Jumlah RAM laptop", "Jarak perangkat dan interferensi penghalang", "Warna kabel LAN", "Kapasitas Harddisk ponsel"],
+                correct: 1,
+                rationale: "Kestabilan sinyal dipengaruhi oleh faktor eksternal seperti jarak dan hambatan fisik. [cite: 7]",
+                indicator: "Menganalisis faktor yang mempengaruhi kestabilan sinyal koneksi internet [cite: 7]",
+                rubric: "Benar: Memahami hambatan fisik dalam transmisi data nirkabel. Salah: Tidak memahami faktor eksternal yang mengganggu konektivitas."
+            },
+            {
+                q: "Perangkat apa yang wajib ada untuk menghubungkan jaringan lokal (LAN) sekolah ke jaringan publik/internet?",
+                options: ["Printer", "Router", "Speaker Bluetooth", "Scanner"],
+                correct: 1,
+                rationale: "Router mengevaluasi fungsi untuk menentukan jalur data keluar ke jaringan yang berbeda. [cite: 3]",
+                indicator: "Mengevaluasi fungsi perangkat keras untuk skenario tertentu [cite: 3]",
+                rubric: "Benar: Mampu menentukan perangkat penghubung antar jaringan yang berbeda. Salah: Keliru memahami fungsi periferal dengan perangkat infrastruktur."
+            },
+            {
+                q: "Jaringan yang digunakan untuk menghubungkan jaringan komputer antar kota dalam satu provinsi disebut...",
+                options: ["PAN", "LAN", "MAN", "SAN"],
+                correct: 2,
+                rationale: "MAN (Metropolitan Area Network) memiliki cakupan geografis seukuran kota.",
+                indicator: "Menganalisis karakteristik jaringan (LAN, MAN, WAN) [cite: 2]",
+                rubric: "Benar: Memahami klasifikasi jaringan berskala kota. Salah: Menyamaratakan skala jaringan lokal dengan skala metropolitan."
+            },
+            {
+                q: "Dalam topologi Star, jika salah satu kabel komputer klien putus, apa yang terjadi pada komputer klien lainnya?",
+                options: ["Semua komputer ikut terputus", "Hanya komputer tersebut yang terputus", "Server akan meledak", "Kecepatan data meningkat dua kali lipat"],
+                correct: 1,
+                rationale: "Topologi Star memiliki pusat tersendiri, sehingga kerusakan kabel klien tidak mengganggu klien lain. [cite: 4]",
+                indicator: "Membandingkan kelebihan dan kekurangan topologi jaringan [cite: 4]",
+                rubric: "Benar: Memahami keunggulan isolasi kerusakan pada topologi star. Salah: Tidak memahami prinsip koneksi terpusat."
+            },
+            {
+                q: "Metode koneksi internet yang menggunakan kabel fisik untuk menjamin kecepatan dan kestabilan paling tinggi adalah...",
+                options: ["Wi-Fi", "Bluetooth", "LAN (Kabel Ethernet)", "Satelit"],
+                correct: 2,
+                rationale: "Koneksi LAN melalui kabel fisik lebih stabil dibanding metode nirkabel (wireless). [cite: 7]",
+                indicator: "Menganalisis berbagai metode koneksi internet (Tethering, Wi-Fi, LAN) [cite: 7]",
+                rubric: "Benar: Mampu membedakan kualitas media transmisi kabel vs nirkabel. Salah: Keliru dalam mengidentifikasi media transmisi yang paling stabil."
+            },
+            {
+                q: "Mengapa IP Address sering diibaratkan sebagai nomor rumah dalam sistem pengiriman surat?",
+                options: ["Agar perangkat bisa dicat ulang", "Agar paket data sampai ke tujuan yang benar", "Agar perangkat tidak panas", "Agar kabel tidak berantakan"],
+                correct: 1,
+                rationale: "IP Address memastikan data dikirim ke perangkat tujuan yang tepat di dalam jaringan internet global. [cite: 6]",
+                indicator: "Menginterpretasikan konsep IP Address [cite: 6]",
+                rubric: "Benar: Mampu menganalogikan fungsi addressing dalam protokol jaringan. Salah: Gagal memahami esensi pengalamatan data."
+            }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+
+        function loadQuestion() {
+            const quiz = questions[currentQ];
+            document.getElementById('question-text').innerText = quiz.q;
+            document.getElementById('progress-text').innerText = `Pertanyaan ${currentQ + 1}/${questions.length}`;
+            document.getElementById('progress-bar').style.width = `${((currentQ + 1) / questions.length) * 100}%`;
+            document.getElementById('indicator-badge').innerText = `Indikator: ${quiz.indicator}`;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            quiz.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "option-card w-full text-left p-4 rounded-xl font-medium text-slate-300 flex items-center justify-between";
+                btn.innerHTML = `<span>${opt}</span><i data-lucide="circle" class="w-5 h-5 opacity-20"></i>`;
+                btn.onclick = () => checkAnswer(index);
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+            document.getElementById('feedback').className = "hidden";
+            document.getElementById('next-btn').classList.add('hidden');
+        }
+
+        function checkAnswer(idx) {
+            const quiz = questions[currentQ];
+            const buttons = document.querySelectorAll('.option-card');
+            const feedback = document.getElementById('feedback');
+            
+            buttons.forEach(b => b.disabled = true);
+            
+            if(idx === quiz.correct) {
+                score += 10;
+                buttons[idx].classList.add('border-green-500', 'bg-green-500/10', 'text-green-400');
+                feedback.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <i data-lucide="check-circle" class="w-5 h-5 text-green-400 mt-1"></i>
+                        <div>
+                            <b class="text-green-400">Benar!</b>
+                            <p class="text-xs text-slate-400 mt-1 font-semibold uppercase tracking-wider">Analisis Rubrik:</p>
+                            <p class="text-sm text-slate-300 italic mb-2">"${quiz.rubric.split('.')[0]}"</p>
+                            <p class="text-sm text-slate-300">${quiz.rationale}</p>
+                        </div>
+                    </div>`;
+                feedback.className = "mt-6 p-5 rounded-2xl border border-green-500/30 bg-green-500/5 text-slate-300 block fade-in";
+            } else {
+                buttons[idx].classList.add('border-red-500', 'bg-red-500/10', 'text-red-400');
+                feedback.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <i data-lucide="x-circle" class="w-5 h-5 text-red-400 mt-1"></i>
+                        <div>
+                            <b class="text-red-400">Salah.</b>
+                            <p class="text-xs text-slate-400 mt-1 font-semibold uppercase tracking-wider">Analisis Rubrik:</p>
+                            <p class="text-sm text-slate-300 italic mb-2">"${quiz.rubric.split('.')[1].trim()}"</p>
+                            <p class="text-sm text-slate-300">${quiz.rationale}</p>
+                        </div>
+                    </div>`;
+                feedback.className = "mt-6 p-5 rounded-2xl border border-red-500/30 bg-red-500/5 text-slate-300 block fade-in";
+            }
+            
+            document.getElementById('score-display').innerText = `Skor: ${score}`;
+            document.getElementById('next-btn').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        document.getElementById('next-btn').onclick = () => {
+            currentQ++;
+            if(currentQ < questions.length) {
+                loadQuestion();
+            } else {
+                document.getElementById('quiz-container').classList.add('hidden');
+                document.getElementById('result-screen').classList.remove('hidden');
+                document.getElementById('final-score').innerText = score;
+                lucide.createIcons();
+            }
+        };
+
+        // --- ANIMASI LATAR BELAKANG ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        class Particle {
+            constructor() { this.init(); }
+            init() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.4;
+                this.vy = (Math.random() - 0.5) * 0.4;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if(this.x<0 || this.x>canvas.width || this.y<0 || this.y>canvas.height) this.init();
+            }
+        }
+
+        for(let i=0; i<60; i++) particles.push(new Particle());
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
+            ctx.lineWidth = 0.5;
+            for(let i=0; i<particles.length; i++) {
+                particles[i].update();
+                for(let j=i+1; j<particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if(dist < 150) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+        loadQuestion();
+    </script>
+</body>
+</html>
